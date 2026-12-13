@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>2分鐘透析問卷｜多人登記與清單系統</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div>
+        <h1>2分鐘透析問卷登記</h1>
+        <p class="subtitle">多人同步上傳 · 即時編輯 · 一鍵匯出 Excel</p>
+      </div>
+      <button type="button" id="openSettingsBtn" class="icon-btn" title="連線設定" aria-label="連線設定">
+        ⚙️
+      </button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="formTab" role="tab" aria-selected="true">
+        ✍️ 填寫問卷
+      </button>
+      <button type="button" class="tab-btn" data-tab="listTab" role="tab" aria-selected="false">
+        📋 總清單與匯出
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="apiWarningBanner" class="banner warning hidden">
+      <span>尚未設定 Google 試算表連線網址，請點擊右上角 ⚙️ 設定。</span>
+      <button type="button" id="bannerConfigBtn" class="btn btn-sm btn-outline">立即設定</button>
+    </div>
+
+    <!-- 分頁 1：填寫問卷 -->
+    <section id="formTab" class="tab-panel active">
+      <form id="surveyForm" class="card form-card" novalidate>
+        <div class="field-group">
+          <label for="guestName">來賓姓名 <span class="req">*</span></label>
+          <input
+            type="text"
+            id="guestName"
+            name="guestName"
+            placeholder="例如：張仲勛（或只填姓氏：曾）"
+            autocomplete="off"
+            required
+          />
+        </div>
+
+        <div class="field-group">
+          <label>稱謂 <span class="req">*</span></label>
+          <div class="segmented" id="titleSegmented">
+            <button type="button" class="seg-btn" data-value="先生">先生</button>
+            <button type="button" class="seg-btn" data-value="小姐">小姐</button>
+          </div>
+          <input type="hidden" id="guestTitle" name="guestTitle" required />
+        </div>
+
+        <div class="field-group">
+          <label for="plannedAmount">每年規劃金額（美元） <span class="req">*</span></label>
+          <div class="input-with-unit">
+            <span class="unit-prefix">$</span>
+            <input
+              type="number"
+              id="plannedAmount"
+              name="plannedAmount"
+              inputmode="numeric"
+              min="0"
+              step="100"
+              placeholder="例如：4000 或 30000"
+              required
+            />
+            <span class="unit-suffix">美元</span>
+          </div>
+          <div class="quick-chips" aria-label="常見金額快速帶入">
+            <button type="button" class="chip" data-amount="3000">3,000</button>
+            <button type="button" class="chip" data-amount="4000">4,000</button>
+            <button type="button" class="chip" data-amount="5000">5,000</button>
+            <button type="button" class="chip" data-amount="10000">10,000</button>
+            <button type="button" class="chip" data-amount="30000">30,000</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="officeSelect">通訊處 <span class="req">*</span></label>
+          <input
+            type="text"
+            id="officeSearch"
+            class="search-mini"
+            placeholder="🔍 快速搜尋通訊處（例如：宏觀、玉山…）"
+            autocomplete="off"
+          />
+          <select id="officeSelect" required>
+            <option value="">請選擇通訊處</option>
+          </select>
+          <input
+            type="text"
+            id="officeCustom"
+            class="hidden mt-8"
+            placeholder="請輸入不在表列中的通訊處名稱"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="field-group">
+          <label for="agentName">業務姓名 <span class="req">*</span></label>
+          <input
+            type="text"
+            id="agentName"
+            name="agentName"
+            placeholder="例如：張瑜娟"
+            autocomplete="off"
+            required
+          />
+          <label class="checkbox-row">
+            <input type="checkbox" id="rememberAgent" checked />
+            <span>記住我的「通訊處」與「業務姓名」，方便連續登記多筆</span>
+          </label>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary btn-lg btn-block">
+          送出並加入清單
+        </button>
+      </form>
+    </section>
+
+    <!-- 分頁 2：總清單與匯出 -->
+    <section id="listTab" class="tab-panel">
+      <!-- 密碼鎖卡片（僅當後端有設定 ADMIN_PIN 時顯示） -->
+      <div id="pinLockCard" class="card pin-card hidden">
+        <h2>🔒 請輸入管理密碼</h2>
+        <p class="muted">此清單已設定保護密碼，輸入後即可查看、編輯與下載 Excel。</p>
+        <div class="pin-row">
+          <input type="password" id="pinInput" placeholder="請輸入管理密碼" inputmode="numeric" />
+          <button type="button" id="unlockPinBtn" class="btn btn-primary">解鎖</button>
+        </div>
+        <p id="pinError" class="error-text hidden">密碼錯誤，請再試一次。</p>
+      </div>
+
+      <!-- 清單主內容 -->
+      <div id="listContent">
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-label">已登記筆數</span>
+            <strong id="totalCount" class="summary-value">0 筆</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">規劃總金額（美元）</span>
+            <strong id="totalAmount" class="summary-value">$0</strong>
+          </div>
+        </div>
+
+        <div class="card toolbar-card">
+          <div class="toolbar-row">
+            <input
+              type="text"
+              id="listSearch"
+              placeholder="🔍 搜尋來賓、通訊處或業務姓名…"
+              autocomplete="off"
+            />
+            <select id="listOfficeFilter">
+              <option value="">全部通訊處</option>
+            </select>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" id="refreshListBtn" class="btn btn-outline">
+              🔄 重新整理
+            </button>
+            <button type="button" id="exportExcelBtn" class="btn btn-success">
+              📥 一鍵下載 Excel (.xlsx)
+            </button>
+          </div>
+        </div>
+
+        <div id="listLoading" class="loading-box hidden">正在從 Google 試算表載入最新清單…</div>
+        <div id="listEmpty" class="empty-box hidden">目前還沒有符合條件的登記資料。</div>
+
+        <!-- 桌面版表格 -->
+        <div class="table-wrap desktop-only" id="desktopTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>登記時間</th>
+                <th>來賓姓名</th>
+                <th>稱謂</th>
+                <th class="num">每年規劃 (美元)</th>
+                <th>通訊處</th>
+                <th>業務姓名</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- 手機版卡片清單 -->
+        <div id="mobileCardList" class="mobile-cards mobile-only"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 編輯視窗 -->
+  <div id="editModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="modal-backdrop" data-close="editModal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="editModalTitle">編輯登記資料</h2>
+        <button type="button" class="close-btn" data-close="editModal" aria-label="關閉">✕</button>
+      </div>
+      <form id="editForm" class="modal-body" novalidate>
+        <input type="hidden" id="editId" />
+        <div class="field-group">
+          <label for="editGuestName">來賓姓名 <span class="req">*</span></label>
+          <input type="text" id="editGuestName" required />
+        </div>
+        <div class="field-group">
+          <label>稱謂 <span class="req">*</span></label>
+          <div class="segmented" id="editTitleSegmented">
+            <button type="button" class="seg-btn" data-value="先生">先生</button>
+            <button type="button" class="seg-btn" data-value="小姐">小姐</button>
+          </div>
+          <input type="hidden" id="editGuestTitle" required />
+        </div>
+        <div class="field-group">
+          <label for="editAmount">每年規劃金額（美元） <span class="req">*</span></label>
+          <input type="number" id="editAmount" inputmode="numeric" min="0" step="100" required />
+        </div>
+        <div class="field-group">
+          <label for="editOfficeSelect">通訊處 <span class="req">*</span></label>
+          <select id="editOfficeSelect" required>
+            <option value="">請選擇通訊處</option>
+          </select>
+          <input
+            type="text"
+            id="editOfficeCustom"
+            class="hidden mt-8"
+            placeholder="請輸入通訊處名稱"
+          />
+        </div>
+        <div class="field-group">
+          <label for="editAgentName">業務姓名 <span class="req">*</span></label>
+          <input type="text" id="editAgentName" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="editModal">取消</button>
+          <button type="submit" id="saveEditBtn" class="btn btn-primary">儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 連線設定視窗 -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">⚙️ Google 試算表連線設定</h2>
+        <button type="button" class="close-btn" data-close="settingsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">
+          請貼上 Google Apps Script 部署後的「網頁應用程式網址」（結尾通常是 <code>/exec</code>）。
+        </p>
+        <div class="field-group">
+          <label for="apiUrlInput">Apps Script 網頁應用程式網址</label>
+          <input
+            type="url"
+            id="apiUrlInput"
+            placeholder="https://script.google.com/macros/s/.../exec"
+          />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="settingsModal">關閉</button>
+          <button type="button" id="saveSettingsBtn" class="btn btn-primary">儲存並測試連線</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
