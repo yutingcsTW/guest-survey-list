@@ -26,7 +26,8 @@ const state = {
   rows: [],
   requiresPin: false,
   unlocked: false,
-  isLoadingList: false
+  isLoadingList: false,
+  sortMode: 'newest'
 };
 
 // DOM helpers
@@ -215,7 +216,7 @@ function closeModal(id) {
 function getFilteredRows() {
   const kw = $('listSearch').value.trim().toLowerCase();
   const officeFilter = $('listOfficeFilter').value;
-  const sortMode = $('listSort').value;
+  const sortMode = state.sortMode;
 
   const filtered = state.rows.filter((row) => {
     if (officeFilter === OTHER_OFFICE_VALUE) {
@@ -546,10 +547,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 清單搜尋、篩選、排序、重整、匯出
+  // 清單搜尋、篩選、排序按鈕、重整、匯出
   $('listSearch').addEventListener('input', renderList);
   $('listOfficeFilter').addEventListener('change', renderList);
-  $('listSort').addEventListener('change', renderList);
+  document.querySelectorAll('.sort-btn[data-sort]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.sortMode = btn.dataset.sort;
+      document.querySelectorAll('.sort-btn[data-sort]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderList();
+    });
+  });
   $('refreshListBtn').addEventListener('click', loadList);
   $('exportExcelBtn').addEventListener('click', exportToExcel);
 

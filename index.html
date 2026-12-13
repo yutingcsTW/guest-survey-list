@@ -176,11 +176,12 @@
             <select id="listOfficeFilter">
               <option value="">全部通訊處</option>
             </select>
-            <select id="listSort">
-              <option value="newest">排序：最新登記優先</option>
-              <option value="amountDesc">排序：金額大到小</option>
-              <option value="officeAsc">排序：依通訊處</option>
-            </select>
+          </div>
+          <div class="sort-bar" role="group" aria-label="排序方式">
+            <span class="sort-label">排序：</span>
+            <button type="button" class="sort-btn active" data-sort="newest">最新登記</button>
+            <button type="button" class="sort-btn" data-sort="amountDesc">金額大到小</button>
+            <button type="button" class="sort-btn" data-sort="officeAsc">依通訊處</button>
           </div>
           <div class="toolbar-actions">
             <button type="button" id="refreshListBtn" class="btn btn-outline">
