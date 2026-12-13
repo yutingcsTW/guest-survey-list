@@ -2,7 +2,7 @@
 
 // 部署好 Google Apps Script 後，可以把網址貼進這裡並推送到 GitHub，
 // 這樣所有業務員打開網址就能直接使用，不用各自設定。
-const DEFAULT_API_URL = '';
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzVsu2HUMZUrxvvoGDrQgdf41JK-CEL8hM0vgPB1uUGW4oezMs2NUqWVdrZnGv4kpYqMw/exec';
 
 const OFFICES = [
   '北二直轄', '威力', '誠山', '昊陽', '玉山', '華山',
