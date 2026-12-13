@@ -215,8 +215,9 @@ function closeModal(id) {
 function getFilteredRows() {
   const kw = $('listSearch').value.trim().toLowerCase();
   const officeFilter = $('listOfficeFilter').value;
+  const sortMode = $('listSort').value;
 
-  return state.rows.filter((row) => {
+  const filtered = state.rows.filter((row) => {
     if (officeFilter === OTHER_OFFICE_VALUE) {
       if (OFFICES.includes(row.office)) return false;
     } else if (officeFilter && row.office !== officeFilter) {
@@ -226,6 +227,18 @@ function getFilteredRows() {
     const haystack = `${row.guestName} ${row.title} ${row.office} ${row.agentName} ${row.creator || ''}`.toLowerCase();
     return haystack.includes(kw);
   });
+
+  if (sortMode === 'amountDesc') {
+    return [...filtered].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+  }
+  if (sortMode === 'officeAsc') {
+    return [...filtered].sort((a, b) => {
+      const cmp = a.office.localeCompare(b.office, 'zh-Hant');
+      if (cmp !== 0) return cmp;
+      return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+    });
+  }
+  return filtered;
 }
 
 function renderList() {
@@ -533,9 +546,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // 清單搜尋、篩選、重整、匯出
+  // 清單搜尋、篩選、排序、重整、匯出
   $('listSearch').addEventListener('input', renderList);
   $('listOfficeFilter').addEventListener('change', renderList);
+  $('listSort').addEventListener('change', renderList);
   $('refreshListBtn').addEventListener('click', loadList);
   $('exportExcelBtn').addEventListener('click', exportToExcel);
 
