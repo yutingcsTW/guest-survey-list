@@ -24,7 +24,8 @@ const HEADERS = [
   '稱謂',
   '每年規劃金額(美元)',
   '通訊處',
-  '業務姓名'
+  '業務姓名',
+  '建檔者'
 ];
 
 function getOrCreateSheet_() {
@@ -102,8 +103,9 @@ function handleAdd_(data) {
   const amount = Number(data.amount);
   const office = String(data.office || '').trim();
   const agentName = String(data.agentName || '').trim();
+  const creator = String(data.creator || '').trim();
 
-  if (!guestName || !title || !Number.isFinite(amount) || amount < 0 || !office || !agentName) {
+  if (!guestName || !title || !Number.isFinite(amount) || amount < 0 || !office || !agentName || !creator) {
     return jsonResponse_({ ok: false, error: '請完整填寫所有必填欄位' });
   }
 
@@ -114,11 +116,11 @@ function handleAdd_(data) {
     const id = Utilities.getUuid();
     const createdAt = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyy-MM-dd HH:mm:ss');
 
-    sheet.appendRow([id, createdAt, guestName, title, amount, office, agentName]);
+    sheet.appendRow([id, createdAt, guestName, title, amount, office, agentName, creator]);
 
     return jsonResponse_({
       ok: true,
-      row: { id, createdAt, guestName, title, amount, office, agentName }
+      row: { id, createdAt, guestName, title, amount, office, agentName, creator }
     });
   } finally {
     lock.releaseLock();
@@ -144,7 +146,8 @@ function handleList_() {
       title: String(r[3]),
       amount: Number(r[4]) || 0,
       office: String(r[5]),
-      agentName: String(r[6])
+      agentName: String(r[6]),
+      creator: String(r[7] || '')
     }))
     .reverse();
 
@@ -171,8 +174,9 @@ function handleUpdate_(id, data) {
   const amount = Number(data.amount);
   const office = String(data.office || '').trim();
   const agentName = String(data.agentName || '').trim();
+  const creator = String(data.creator || '').trim();
 
-  if (!guestName || !title || !Number.isFinite(amount) || amount < 0 || !office || !agentName) {
+  if (!guestName || !title || !Number.isFinite(amount) || amount < 0 || !office || !agentName || !creator) {
     return jsonResponse_({ ok: false, error: '請完整填寫所有必填欄位' });
   }
 
@@ -185,12 +189,13 @@ function handleUpdate_(id, data) {
       return jsonResponse_({ ok: false, error: '找不到該筆資料，可能已被刪除' });
     }
 
-    sheet.getRange(rowIndex, 3, 1, 5).setValues([[
+    sheet.getRange(rowIndex, 3, 1, 6).setValues([[
       guestName,
       title,
       amount,
       office,
-      agentName
+      agentName,
+      creator
     ]]);
 
     return jsonResponse_({ ok: true });

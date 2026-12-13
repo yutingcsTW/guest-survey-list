@@ -115,9 +115,21 @@
             autocomplete="off"
             required
           />
+        </div>
+
+        <div class="field-group">
+          <label for="creatorName">建檔者 <span class="req">*</span></label>
+          <input
+            type="text"
+            id="creatorName"
+            name="creatorName"
+            placeholder="例如：Julie（輸入這筆資料的人）"
+            autocomplete="off"
+            required
+          />
           <label class="checkbox-row">
             <input type="checkbox" id="rememberAgent" checked />
-            <span>記住我的「通訊處」與「業務姓名」，方便連續登記多筆</span>
+            <span>記住我的「通訊處」、「業務姓名」與「建檔者」，方便連續登記多筆</span>
           </label>
         </div>
 
@@ -189,6 +201,7 @@
                 <th class="num">每年規劃 (美元)</th>
                 <th>通訊處</th>
                 <th>業務姓名</th>
+                <th>建檔者</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -243,6 +256,10 @@
         <div class="field-group">
           <label for="editAgentName">業務姓名 <span class="req">*</span></label>
           <input type="text" id="editAgentName" required />
+        </div>
+        <div class="field-group">
+          <label for="editCreatorName">建檔者 <span class="req">*</span></label>
+          <input type="text" id="editCreatorName" required />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" data-close="editModal">取消</button>

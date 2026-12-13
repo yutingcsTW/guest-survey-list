@@ -17,6 +17,7 @@ const STORAGE_KEYS = {
   apiUrl: 'survey_api_url',
   agentName: 'survey_saved_agent_name',
   agentOffice: 'survey_saved_agent_office',
+  creatorName: 'survey_saved_creator_name',
   rememberAgent: 'survey_remember_agent',
   pin: 'survey_admin_pin'
 };
@@ -222,7 +223,7 @@ function getFilteredRows() {
       return false;
     }
     if (!kw) return true;
-    const haystack = `${row.guestName} ${row.title} ${row.office} ${row.agentName}`.toLowerCase();
+    const haystack = `${row.guestName} ${row.title} ${row.office} ${row.agentName} ${row.creator || ''}`.toLowerCase();
     return haystack.includes(kw);
   });
 }
@@ -253,6 +254,7 @@ function renderList() {
       <td class="num">${formatMoney(row.amount)}</td>
       <td>${escapeHtml(row.office)}</td>
       <td>${escapeHtml(row.agentName)}</td>
+      <td>${escapeHtml(row.creator || '')}</td>
       <td>
         <div class="row-actions">
           <button type="button" class="btn btn-sm btn-outline" data-edit="${escapeHtml(row.id)}">編輯</button>
@@ -271,6 +273,7 @@ function renderList() {
       <div class="entry-meta">
         <span>🏢 ${escapeHtml(row.office)}</span>
         <span>👤 業務：${escapeHtml(row.agentName)}</span>
+        <span>📝 建檔：${escapeHtml(row.creator || '')}</span>
         <span>🕒 ${escapeHtml(row.createdAt)}</span>
       </div>
       <div class="entry-actions">
@@ -337,7 +340,8 @@ function exportToExcel() {
     '稱謂': r.title,
     '每年規劃金額(美元)': Number(r.amount) || 0,
     '通訊處': r.office,
-    '業務姓名': r.agentName
+    '業務姓名': r.agentName,
+    '建檔者': r.creator || ''
   }));
 
   const ws = XLSX.utils.json_to_sheet(sheetData);
@@ -346,6 +350,7 @@ function exportToExcel() {
     { wch: 14 },
     { wch: 8 },
     { wch: 20 },
+    { wch: 14 },
     { wch: 14 },
     { wch: 14 }
   ];
@@ -384,14 +389,16 @@ document.addEventListener('DOMContentLoaded', () => {
   otherFilterOpt.textContent = '其他（非表列通訊處）';
   filterSelect.appendChild(otherFilterOpt);
 
-  // 還原記住的業務姓名與通訊處
+  // 還原記住的業務姓名、通訊處與建檔者
   const remember = localStorage.getItem(STORAGE_KEYS.rememberAgent) !== 'false';
   $('rememberAgent').checked = remember;
   if (remember) {
     const savedAgent = localStorage.getItem(STORAGE_KEYS.agentName) || '';
     const savedOffice = localStorage.getItem(STORAGE_KEYS.agentOffice) || '';
+    const savedCreator = localStorage.getItem(STORAGE_KEYS.creatorName) || '';
     if (savedAgent) $('agentName').value = savedAgent;
     if (savedOffice) mainOfficePicker.setValue(savedOffice);
+    if (savedCreator) $('creatorName').value = savedCreator;
   }
 
   // 分頁按鈕
@@ -460,6 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const amount = Number(amountRaw);
     const office = mainOfficePicker.getValue();
     const agentName = $('agentName').value.trim();
+    const creator = $('creatorName').value.trim();
 
     if (!guestName) return showToast('請輸入來賓姓名', 'error');
     if (!title) return showToast('請選擇稱謂（先生 / 小姐）', 'error');
@@ -468,6 +476,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (!office) return showToast('請選擇或輸入通訊處', 'error');
     if (!agentName) return showToast('請輸入業務姓名', 'error');
+    if (!creator) return showToast('請輸入建檔者', 'error');
 
     const submitBtn = $('submitBtn');
     submitBtn.disabled = true;
@@ -476,7 +485,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       await apiPost({
         action: 'add',
-        data: { guestName, title, amount, office, agentName }
+        data: { guestName, title, amount, office, agentName, creator }
       });
 
       const shouldRemember = $('rememberAgent').checked;
@@ -484,11 +493,14 @@ document.addEventListener('DOMContentLoaded', () => {
       if (shouldRemember) {
         localStorage.setItem(STORAGE_KEYS.agentName, agentName);
         localStorage.setItem(STORAGE_KEYS.agentOffice, office);
+        localStorage.setItem(STORAGE_KEYS.creatorName, creator);
       } else {
         localStorage.removeItem(STORAGE_KEYS.agentName);
         localStorage.removeItem(STORAGE_KEYS.agentOffice);
+        localStorage.removeItem(STORAGE_KEYS.creatorName);
         mainOfficePicker.setValue('');
         $('agentName').value = '';
+        $('creatorName').value = '';
       }
 
       $('guestName').value = '';
@@ -540,6 +552,7 @@ document.addEventListener('DOMContentLoaded', () => {
       $('editAmount').value = row.amount;
       editOfficePicker.setValue(row.office);
       $('editAgentName').value = row.agentName;
+      $('editCreatorName').value = row.creator || '';
       openModal('editModal');
       return;
     }
@@ -576,8 +589,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const amount = Number(amountRaw);
     const office = editOfficePicker.getValue();
     const agentName = $('editAgentName').value.trim();
+    const creator = $('editCreatorName').value.trim();
 
-    if (!guestName || !title || !amountRaw || !Number.isFinite(amount) || amount < 0 || !office || !agentName) {
+    if (!guestName || !title || !amountRaw || !Number.isFinite(amount) || amount < 0 || !office || !agentName || !creator) {
       return showToast('請完整填寫所有欄位', 'error');
     }
 
@@ -591,12 +605,12 @@ document.addEventListener('DOMContentLoaded', () => {
         action: 'update',
         id,
         pin,
-        data: { guestName, title, amount, office, agentName }
+        data: { guestName, title, amount, office, agentName, creator }
       });
 
       const idx = state.rows.findIndex((r) => r.id === id);
       if (idx !== -1) {
-        state.rows[idx] = { ...state.rows[idx], guestName, title, amount, office, agentName };
+        state.rows[idx] = { ...state.rows[idx], guestName, title, amount, office, agentName, creator };
       }
       renderList();
       closeModal('editModal');
